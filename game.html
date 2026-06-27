@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>像素肉鸽 - 俯视角砍杀</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #0a0a0a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Segoe UI', sans-serif;
+}
+.game-wrapper {
+    position: relative;
+    display: inline-block;
+}
+canvas {
+    display: block;
+    border: 2px solid #333;
+    border-radius: 4px;
+    cursor: crosshair;
+}
+#ui-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+}
+#level-up-panel {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: none;
+    pointer-events: auto;
+}
+.panel-bg {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8);
+}
+.panel-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+.panel-title {
+    color: #ffcc00;
+    font-size: 28px;
+    margin-bottom: 10px;
+    text-shadow: 0 0 10px rgba(255,204,0,0.5);
+}
+.panel-sub {
+    color: #888;
+    font-size: 14px;
+    margin-bottom: 30px;
+}
+.blessing-cards {
+    display: flex;
+    gap: 20px;
+}
+.blessing-card {
+    width: 180px;
+    padding: 20px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.15s, box-shadow 0.15s;
+    border: 2px solid #333;
+    background: #1a1a1a;
+}
+.blessing-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+}
+.blessing-card .tag {
+    font-size: 13px;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+.blessing-card .name {
+    font-size: 20px;
+    color: #fff;
+    margin-bottom: 8px;
+}
+.blessing-card .desc {
+    font-size: 13px;
+    color: #888;
+}
+.blessing-card.card-attack { border-color: #ff5555; }
+.blessing-card.card-attack .tag { color: #ff5555; }
+.blessing-card.card-efficiency { border-color: #55ff55; }
+.blessing-card.card-efficiency .tag { color: #55ff55; }
+.blessing-card.card-survival { border-color: #5555ff; }
+.blessing-card.card-survival .tag { color: #5555ff; }
+.blessing-card.card-melee .tag { color: #ff8844; }
+.blessing-card.card-melee { border-color: #ff8844; }
+.blessing-card.card-fire .tag { color: #ff4400; }
+.blessing-card.card-fire { border-color: #ff4400; }
+
+/* 战斗选择界面 */
+#class-select {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.9);
+    z-index: 10;
+    pointer-events: auto;
+}
+.class-title { color: #ffcc00; font-size: 32px; margin-bottom: 10px; text-shadow: 0 0 10px rgba(255,204,0,0.5); }
+.class-sub { color: #888; font-size: 16px; margin-bottom: 30px; }
+.class-options { display: flex; gap: 20px; }
+.class-btn {
+    width: 200px; padding: 30px 20px; border-radius: 8px; cursor: pointer;
+    text-align: center; border: 2px solid #333; background: #1a1a1a;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.class-btn:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,0.5); }
+.class-btn .icon { font-size: 48px; margin-bottom: 10px; }
+.class-btn .cname { font-size: 22px; color: #fff; margin-bottom: 6px; }
+.class-btn .cdesc { font-size: 13px; color: #888; }
+.class-btn.class-melee { border-color: #ff8844; }
+.class-btn.class-ranged { border-color: #ff5555; }
+.class-btn.class-fire { border-color: #ff4400; }
+#game-over-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: none;
+    background: rgba(0,0,0,0.85);
+    pointer-events: auto;
+}
+.go-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+.go-title { font-size: 48px; color: #ff3333; margin-bottom: 15px; }
+.go-score { font-size: 22px; color: #fff; margin-bottom: 8px; }
+.go-level { font-size: 18px; color: #aaa; margin-bottom: 25px; }
+.go-restart { font-size: 20px; color: #ffcc00; cursor: pointer; padding: 10px 30px; border: 2px solid #ffcc00; border-radius: 6px; background: transparent; }
+.go-restart:hover { background: rgba(255,204,0,0.15); }
+
+/* 右上角设置按钮 */
+#settingsBtn {
+    position: absolute; top: 8px; right: 8px; z-index: 6;
+    font-size: 22px; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 6px;
+    color: #ccc; cursor: pointer; width: 36px; height: 36px;
+    line-height: 36px; text-align: center;
+    pointer-events: auto; display: none; user-select: none;
+    transition: background 0.15s, color 0.15s;
+}
+#settingsBtn:hover { background: rgba(255,255,255,0.25); color: #fff; }
+
+/* 暂停菜单面板 */
+#pause-panel {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: none; z-index: 7; pointer-events: auto;
+}
+.pause-menu {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(20,20,20,0.95); border: 1px solid #555;
+    border-radius: 12px; padding: 30px 50px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    z-index: 1; min-width: 220px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.5);
+}
+.pause-title { color: #ffcc00; font-size: 26px; margin-bottom: 8px; }
+.pause-btn {
+    font-size: 17px; cursor: pointer; padding: 10px 30px;
+    border: 1px solid #555; border-radius: 6px;
+    background: rgba(255,255,255,0.06); width: 100%;
+    transition: background 0.15s; text-align: center; font-family: inherit;
+}
+.pause-btn:hover { background: rgba(255,255,255,0.18); }
+.pause-btn.resume { border-color: #33ff33; color: #33ff33; }
+.pause-btn.restart { border-color: #ff8844; color: #ff8844; }
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <!-- 升级面板 -->
+    <div id="level-up-panel">
+        <div class="panel-bg" onclick=""></div>
+        <div class="panel-content">
+            <div class="panel-title">✦ 升级！选择祝福 ✦</div>
+            <div class="panel-sub">点击选择一项祝福</div>
+            <div class="blessing-cards" id="blessingCards"></div>
+        </div>
+    </div>
+
+    <!-- 战斗选择界面 -->
+    <div id="class-select">
+        <div class="class-title">✦ 选择战斗方式 ✦</div>
+        <div class="class-sub">每种战斗方式有专属祝福，升级时可获得</div>
+        <div class="class-options">
+            <div class="class-btn class-melee" onclick="selectClass('melee')">
+                <div class="icon">🗡️</div>
+                <div class="cname">近战</div>
+                <div class="cdesc">扇形范围攻击·伤害高</div>
+            </div>
+            <div class="class-btn class-ranged" onclick="selectClass('ranged')">
+                <div class="icon">🏹</div>
+                <div class="cname">远程</div>
+                <div class="cdesc">自动射击·安全距离</div>
+            </div>
+            <div class="class-btn class-fire" onclick="selectClass('fire')">
+                <div class="icon">🔥</div>
+                <div class="cname">火焰</div>
+                <div class="cdesc">移动拖尾·持续灼烧</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右上角设置按钮 -->
+    <button id="settingsBtn">⚙️</button>
+
+    <!-- 暂停菜单面板 -->
+    <div id="pause-panel">
+        <div class="panel-bg" onclick="resumeGame()"></div>
+        <div class="pause-menu">
+            <div class="pause-title">⏸ 已暂停</div>
+            <button class="pause-btn resume" onclick="resumeGame()">▶ 继续游戏</button>
+            <button class="pause-btn restart" onclick="restartGame()">🔄 重新开始</button>
+        </div>
+    </div>
+
+    <!-- Game Over -->
+    <div id="game-over-overlay">
+        <div class="go-content">
+            <div class="go-title">GAME OVER</div>
+            <div class="go-score" id="finalScore">得分: 0</div>
+            <div class="go-level" id="finalLevel">等级: Lv.1</div>
+            <button class="go-restart" onclick="restartGame()">按 R 重新开始</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== 画布初始化 ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 800, H = 600;
+
+// ==================== 战斗方式 ====================
+let playerClass = null; // 'melee' | 'ranged' | 'fire'
+
+const PLAYER_CLASSES = {
+    melee:  { label: '近战',   icon: '🗡️', baseDamage: 2, cls: 'card-melee' },
+    ranged: { label: '远程',   icon: '🏹', baseDamage: 1, cls: 'card-attack' },
+    fire:   { label: '火焰',   icon: '🔥', baseDamage: 2, cls: 'card-fire' },
+};
+
+// ==================== 祝福数据 ====================
+const BLESSINGS = {
+    melee: [
+        { id: 'm_sword',    name: '利刃',   desc: '近战范围 +30%',     tag: '🗡️ 近战', cls: 'card-melee' },
+        { id: 'm_frenzy',   name: '狂乱',   desc: '近战攻速翻倍',       tag: '🗡️ 近战', cls: 'card-melee' },
+        { id: 'm_vampire',  name: '吸血',   desc: '近战击杀回 1 血',   tag: '🗡️ 近战', cls: 'card-melee' },
+        { id: 'm_cleave',   name: '旋风斩', desc: '同时攻击周围所有敌人', tag: '🗡️ 近战', cls: 'card-melee' },
+        { id: 'm_heavy',    name: '重击',   desc: '近战伤害翻倍',       tag: '🗡️ 近战', cls: 'card-melee' },
+        { id: 'm_thorn',    name: '荆棘',   desc: '被碰到时反弹伤害',   tag: '🗡️ 近战', cls: 'card-melee' },
+        { id: 'm_blood',    name: '嗜血',   desc: '每杀 10 敌攻速 +1',  tag: '🗡️ 近战', cls: 'card-melee' },
+    ],
+    ranged: [
+        { id: 'r_double',   name: '双重射击', desc: '每次射 2 颗子弹',  tag: '🏹 远程', cls: 'card-attack' },
+        { id: 'r_fast',     name: '速射',     desc: '攻速翻倍',         tag: '🏹 远程', cls: 'card-attack' },
+        { id: 'r_pierce',   name: '穿透弹',   desc: '子弹穿透 1 个敌人', tag: '🏹 远程', cls: 'card-attack' },
+        { id: 'r_spread',   name: '散射',     desc: '每次射 3 颗扇形',  tag: '🏹 远程', cls: 'card-attack' },
+        { id: 'r_bounce',   name: '弹射',     desc: '子弹弹射到附近敌人', tag: '🏹 远程', cls: 'card-attack' },
+        { id: 'r_sniper',   name: '狙击',     desc: '伤害翻倍，攻速减半', tag: '🏹 远程', cls: 'card-attack' },
+        { id: 'r_homing',   name: '追踪弹',   desc: '子弹自动追踪',     tag: '🏹 远程', cls: 'card-attack' },
+    ],
+    fire: [
+        { id: 'f_ember',    name: '余烬',   desc: '身后火焰持续 1 秒',   tag: '🔥 火焰', cls: 'card-fire' },
+        { id: 'f_inferno',  name: '烈焰',   desc: '火焰伤害翻倍',        tag: '🔥 火焰', cls: 'card-fire' },
+        { id: 'f_wildfire', name: '燎原',   desc: '火焰范围 +50%',       tag: '🔥 火焰', cls: 'card-fire' },
+        { id: 'f_warmth',   name: '余温',   desc: '火焰持续 2 秒',       tag: '🔥 火焰', cls: 'card-fire' },
+        { id: 'f_ignite',   name: '点燃',   desc: '灼烧造成持续伤害',    tag: '🔥 火焰', cls: 'card-fire' },
+        { id: 'f_spark',    name: '火花',   desc: '移动时向后喷射火花',  tag: '🔥 火焰', cls: 'card-fire' },
+        { id: 'f_blast',    name: '炎爆',   desc: '火焰有几率爆炸',      tag: '🔥 火焰', cls: 'card-fire' },
+    ],
+    survival: [
+        { id: 's_regen',    name: '生命恢复', desc: '每 5 秒回 1 血',   tag: '❤️ 通用', cls: 'card-survival' },
+        { id: 's_shield',   name: '护盾',     desc: '抵挡 1 次伤害',    tag: '❤️ 通用', cls: 'card-survival' },
+        { id: 's_speed',    name: '移速提升', desc: '移动速度 +30%',    tag: '❤️ 通用', cls: 'card-survival' },
+        { id: 's_maxhp',    name: '生命上限', desc: '最大生命 +3',      tag: '❤️ 通用', cls: 'card-survival' },
+        { id: 's_medic',    name: '急救包',   desc: '每杀 10 敌回 1 血', tag: '❤️ 通用', cls: 'card-survival' },
+        { id: 's_doublexp', name: '双倍经验', desc: '经验球数量翻倍',   tag: '⬆️ 通用', cls: 'card-efficiency' },
+        { id: 's_fastlv',   name: '快速成长', desc: '升级所需经验 -30%', tag: '⬆️ 通用', cls: 'card-efficiency' },
+        { id: 's_greed',    name: '贪婪',     desc: '每 5 秒自动 2 经验', tag: '⬆️ 通用', cls: 'card-efficiency' },
+        { id: 's_recycle',  name: '回收',     desc: '拾取经验 +50%',    tag: '⬆️ 通用', cls: 'card-efficiency' },
+    ]
+};
+
+// 分类列表
+const ALL_POOLS = [BLESSINGS.melee, BLESSINGS.ranged, BLESSINGS.fire, BLESSINGS.survival];
+
+// 获取总祝福数
+function totalBlessingCount() {
+    let count = 0;
+    for (const p of ALL_POOLS) count += p.length;
+    return count;
+}
+
+function pickBlessings(ownedBlessings, playerClass) {
+    // 如果已拥有所有祝福，返回空
+    if (ownedBlessings.length >= totalBlessingCount()) return [];
+
+    // 确定玩家所属流派池
+    let classPool = playerClass === 'melee' ? BLESSINGS.melee :
+                    playerClass === 'ranged' ? BLESSINGS.ranged :
+                    playerClass === 'fire' ? BLESSINGS.fire : null;
+
+    // 其他流派池（非本系 + 通用）
+    let otherPools = ALL_POOLS.filter(p => p !== classPool);
+    // 通用池单独拿出来
+    let survivalPool = BLESSINGS.survival;
+    otherPools = otherPools.filter(p => p !== survivalPool);
+
+    let chosen = [];
+
+    // 1张本系
+    if (classPool) {
+        let avail = classPool.filter(b => !ownedBlessings.includes(b.id));
+        if (avail.length > 0) {
+            chosen.push(avail[Math.floor(Math.random() * avail.length)]);
+        }
+    }
+
+    // 1张其他系（非本系非通用）
+    let allOther = [];
+    for (const p of otherPools) allOther = allOther.concat(p);
+    let availOther = allOther.filter(b => !ownedBlessings.includes(b.id));
+    if (availOther.length > 0) {
+        chosen.push(availOther[Math.floor(Math.random() * availOther.length)]);
+    } else {
+        // 其他系没了，从通用补
+        let availSurv = survivalPool.filter(b => !ownedBlessings.includes(b.id));
+        if (availSurv.length > 0) chosen.push(availSurv[Math.floor(Math.random() * availSurv.length)]);
+    }
+
+    // 1张通用
+    let availSurv = survivalPool.filter(b => !ownedBlessings.includes(b.id));
+    if (availSurv.length > 0) {
+        chosen.push(availSurv[Math.floor(Math.random() * availSurv.length)]);
+    } else if (classPool) {
+        // 通用没了，从本系补
+        let avail = classPool.filter(b => !ownedBlessings.includes(b.id));
+        if (avail.length > 0) chosen.push(avail[Math.floor(Math.random() * avail.length)]);
+    }
+
+    // 如果还不够3张，从所有池补
+    while (chosen.length < 3) {
+        let allAvail = [];
+        for (const p of ALL_POOLS) allAvail = allAvail.concat(p);
+        let remaining = allAvail.filter(b => !ownedBlessings.includes(b.id) && !chosen.includes(b));
+        if (remaining.length === 0) break;
+        chosen.push(remaining[Math.floor(Math.random() * remaining.length)]);
+    }
+
+    // 打乱
+    for (let i = chosen.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+    }
+    return chosen;
+}
+
+// ==================== 玩家 ====================
+class Player {
+    constructor(playerClass) {
+        this.playerClass = playerClass;
+        this.x = W / 2;
+        this.y = H / 2;
+        this.size = 20;
+        this.baseSpeed = 4;
+        this.speed = 4;
+        this.hp = 5;
+        this.maxHp = 5;
+
+        // 战斗参数
+        this.attackCooldown = 0;
+        this.attackDelay = playerClass === 'melee' ? 25 : 60;  // 近战攻速更快（25帧≈0.4秒）
+        this.lastDx = 0;                // 上次移动方向（用于近战/火焰）
+        this.lastDy = -1;
+        this.baseDamage = playerClass === 'melee' ? 2 : playerClass === 'fire' ? 2 : 1;
+
+        // 远程专用
+        this.doubleShot = false;
+        this.pierce = false;
+        this.spread = false;
+        this.bounce = false;
+        this.sniper = false;
+        this.homing = false;
+
+        // 近战专用
+        this.meleeRange = 100;          // 圆形攻击范围，从60增大到100
+        this.meleeFrenzy = false;
+        this.meleeVampire = false;
+        this.meleeCleave = false;
+        this.meleeHeavy = false;
+        this.meleeThorn = false;
+        this.meleeBlood = 0;           // 嗜血额外攻速层数
+        this.meleeBloodKills = 0;
+
+        // 火焰专用
+        this.fireDuration = 20;         // 默认 ~0.33 秒，余烬祝福可提升至 60（1 秒）
+        this.fireDamageMult = 1;
+        this.fireRangeMult = 1;
+        this.fireLonger = false;        // 余温
+        this.fireIgnite = false;
+        this.fireSpark = false;
+        this.fireBlast = false;
+        this.fireTrail = [];            // 火焰拖尾点
+        this.fireCooldown = 0;
+
+        // 通用
+        this.hasShield = false;
+        this.doubleExp = false;
+        this.fastLevel = false;
+        this.regenTimer = 0;
+        this.greedTimer = 0;
+        this.recycle = false;
+        this.medicKillCount = 0;
+
+        // 经验
+        this.exp = 0;
+        this.level = 1;
+        this.expToNext = 40;
+
+        this.activeBlessings = [];
+    }
+
+    updateMove(dx, dy) {
+        if (dx !== 0 || dy !== 0) {
+            this.lastDx = dx;
+            this.lastDy = dy;
+        }
+        this.x += dx * this.speed;
+        this.y += dy * this.speed;
+        this.x = Math.max(this.size, Math.min(W - this.size, this.x));
+        this.y = Math.max(this.size, Math.min(H - this.size, this.y));
+
+        // 火焰拖尾：移动时留下火焰点
+        if (this.playerClass === 'fire' && this.fireDuration > 0 && (dx !== 0 || dy !== 0)) {
+            this.fireTrail.push({
+                x: this.x, y: this.y,
+                life: this.fireLonger ? 120 : 60,
+                maxLife: this.fireLonger ? 120 : 60,
+                damage: this.baseDamage * this.fireDamageMult
+            });
+            // 限制拖尾长度
+            if (this.fireTrail.length > 100) this.fireTrail.shift();
+        }
+    }
+
+    // ---- 远程射击 ----
+    rangedAttack(enemies) {
+        this.attackCooldown = Math.max(0, this.attackCooldown - 1);
+        if (this.attackCooldown > 0) return [];
+
+        let closest = null, closestDist = Infinity;
+        for (const e of enemies) {
+            const dx = e.x - this.x, dy = e.y - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < closestDist) { closestDist = dist; closest = e; }
+        }
+        if (!closest) return [];
+
+        let actualDelay = this.attackDelay;
+        if (this.sniper) actualDelay = Math.floor(actualDelay * 2);
+        this.attackCooldown = actualDelay;
+
+        let damage = this.baseDamage;
+        if (this.sniper) damage *= 2;
+
+        let bullets = [];
+        const fireBullet = (angleOff, pierce) => {
+            let b = new Bullet(this.x, this.y, closest.x, closest.y, angleOff, pierce);
+            b.damage = damage;
+            if (this.homing) b.homing = true;
+            if (this.bounce) b.bounce = true;
+            bullets.push(b);
+        };
+
+        fireBullet(0, this.pierce);
+        if (this.doubleShot) {
+            fireBullet((Math.random() - 0.5) * 0.5, this.pierce);
+        }
+        if (this.spread) {
+            fireBullet(-0.3, this.pierce);
+            fireBullet(0.3, this.pierce);
+        }
+        return bullets;
+    }
+
+    // ---- 近战圆形自动攻击 ----
+    meleeAttack(enemies) {
+        // 冷却递减
+        this.attackCooldown = Math.max(0, this.attackCooldown - 1);
+        if (this.attackCooldown > 0) return [];
+
+        let actualDelay = this.attackDelay;
+        if (this.meleeFrenzy) actualDelay = Math.floor(actualDelay / 2);
+        actualDelay = Math.max(8, actualDelay - this.meleeBlood * 3);
+        this.attackCooldown = actualDelay;
+
+        let range = this.meleeRange;
+        if (this.activeBlessings.includes('m_sword')) range = Math.floor(range * 1.3);
+
+        let damage = this.baseDamage;
+        if (this.meleeHeavy) damage *= 2;
+
+        // 圆形范围攻击：攻击范围内所有敌人
+        let hitList = [];
+        for (const e of enemies) {
+            const dx = e.x - this.x, dy = e.y - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist <= range) {
+                hitList.push(e);
+            }
+        }
+
+        // 对命中的敌人造成伤害
+        for (const e of hitList) {
+            e.takeDamage(damage);
+        }
+
+        // 返回击中的敌人列表供外层处理（由外层检查 hp<=0 并 splice）
+        return hitList;
+    }
+
+    // ---- 火焰拖尾更新 ----
+    updateFireTrail() {
+        this.fireCooldown = Math.max(0, this.fireCooldown - 1);
+        if (this.playerClass !== 'fire') return [];
+
+        let hits = [];
+        for (let i = this.fireTrail.length - 1; i >= 0; i--) {
+            const pt = this.fireTrail[i];
+            pt.life--;
+            if (pt.life <= 0) {
+                this.fireTrail.splice(i, 1);
+            }
+        }
+        return hits;
+    }
+
+    onKill(enemy) {
+        if (this.activeBlessings.includes('m_vampire')) {
+            this.hp = Math.min(this.hp + 1, this.maxHp);
+        }
+        if (this.activeBlessings.includes('m_blood')) {
+            this.meleeBloodKills++;
+            if (this.meleeBloodKills >= 10) {
+                this.meleeBloodKills = 0;
+                this.meleeBlood++;
+            }
+        }
+        if (this.activeBlessings.includes('s_medic')) {
+            this.medicKillCount++;
+            if (this.medicKillCount >= 10) {
+                this.medicKillCount = 0;
+                this.hp = Math.min(this.hp + 1, this.maxHp);
+                spawnParticles(this.x, this.y, '#33ff33', 5);
+            }
+        }
+    }
+
+    addExp(amount) {
+        this.exp += amount;
+        if (this.exp >= this.expToNext) {
+            this.exp -= this.expToNext;
+            this.level++;
+            let mod = this.fastLevel ? 0.7 : 1.0;
+            this.expToNext = Math.max(10, Math.floor(this.expToNext * 1.3 * mod));
+            return true;
+        }
+        return false;
+    }
+
+    applyBlessing(id) {
+        if (this.activeBlessings.includes(id)) return;
+        this.activeBlessings.push(id);
+
+        switch(id) {
+            // 近战系
+            case 'm_sword': break; // 在 meleeAttack 中用 activeBlessings 检测
+            case 'm_frenzy': this.meleeFrenzy = true; break;
+            case 'm_vampire': break;
+            case 'm_cleave': this.meleeCleave = true; break;
+            case 'm_heavy': this.meleeHeavy = true; break;
+            case 'm_thorn': this.meleeThorn = true; break;
+            case 'm_blood': this.meleeBlood = 0; this.meleeBloodKills = 0; break;
+
+            // 远程系
+            case 'r_double': this.doubleShot = true; break;
+            case 'r_fast':
+                this.attackDelay = Math.max(10, Math.floor(this.attackDelay / 2));
+                break;
+            case 'r_pierce': this.pierce = true; break;
+            case 'r_spread': this.spread = true; break;
+            case 'r_bounce': this.bounce = true; break;
+            case 'r_sniper': this.sniper = true; break;
+            case 'r_homing': this.homing = true; break;
+
+            // 火焰系
+            case 'f_ember': this.fireDuration = 60; break;
+            case 'f_inferno': this.fireDamageMult = 2; break;
+            case 'f_wildfire': this.fireRangeMult = 1.5; break;
+            case 'f_warmth': this.fireLonger = true; break;
+            case 'f_ignite': this.fireIgnite = true; break;
+            case 'f_spark': this.fireSpark = true; break;
+            case 'f_blast': this.fireBlast = true; break;
+
+            // 通用
+            case 's_doublexp': this.doubleExp = true; break;
+            case 's_fastlv':
+                this.fastLevel = true;
+                this.expToNext = Math.max(10, Math.floor(this.expToNext * 0.7));
+                break;
+            case 's_greed': this.greedTimer = 0; break;
+            case 's_recycle': this.recycle = true; break;
+            case 's_regen': this.regenTimer = 0; break;
+            case 's_shield': this.hasShield = true; break;
+            case 's_speed': this.speed = this.baseSpeed * 1.3; break;
+            case 's_maxhp':
+                this.maxHp += 3;
+                this.hp = Math.min(this.hp + 3, this.maxHp);
+                break;
+            case 's_medic': this.medicKillCount = 0; break;
+        }
+    }
+
+    takeDamage(amount) {
+        if (this.hasShield) { this.hasShield = false; return false; }
+        this.hp -= amount;
+        return this.hp <= 0;
+    }
+
+    draw(ctx) {
+        // 玩家方块
+        ctx.fillStyle = '#5082ff';
+        ctx.fillRect(this.x - this.size, this.y - this.size, this.size * 2, this.size * 2);
+
+        // 近战圆形范围指示器
+        if (this.playerClass === 'melee') {
+            ctx.strokeStyle = 'rgba(255,136,68,0.25)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.meleeRange, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = 'rgba(255,136,68,0.06)';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.meleeRange, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 火焰范围指示器
+        if (this.playerClass === 'fire') {
+            // 光环范围（橙色圈）
+            ctx.strokeStyle = 'rgba(255,102,0,0.12)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 40, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            // 拖尾伤害范围（绿圈）
+            const trailRange = 12 * this.fireRangeMult;
+            ctx.strokeStyle = 'rgba(68,255,136,0.2)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, trailRange, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        // 火焰粒子半透明
+        if (this.playerClass === 'fire') {
+            for (const pt of this.fireTrail) {
+                const alpha = pt.life / pt.maxLife;
+                const r = (this.fireRangeMult > 1 ? 12 : 8) * alpha;
+                ctx.globalAlpha = alpha * 0.6;
+                ctx.fillStyle = '#ff4400';
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffaa00';
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, r * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // 护盾圈
+        if (this.hasShield) {
+            ctx.strokeStyle = '#33ffff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size + 6, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        // 血条
+        const bw = 40, bh = 5;
+        const ratio = this.hp / this.maxHp;
+        ctx.fillStyle = '#ff3333';
+        ctx.fillRect(this.x - bw/2, this.y - this.size - 10, bw, bh);
+        ctx.fillStyle = '#33ff33';
+        ctx.fillRect(this.x - bw/2, this.y - this.size - 10, bw * ratio, bh);
+    }
+}
+
+// ==================== 子弹 ====================
+class Bullet {
+    constructor(x, y, tx, ty, offsetAngle = 0, pierce = false) {
+        this.x = x; this.y = y;
+        this.size = 6; this.speed = 8;
+        this.pierce = pierce;
+        this.hitEnemies = [];
+        this.damage = 1;
+        this.homing = false;
+        this.bounce = false;
+        this.hasBounced = false;
+
+        let dx = tx - x, dy = ty - y;
+        let dist = Math.hypot(dx, dy);
+        if (dist === 0) { dx = 0; dy = -1; }
+        else { dx /= dist; dy /= dist; }
+
+        if (offsetAngle !== 0) {
+            const cos = Math.cos(offsetAngle), sin = Math.sin(offsetAngle);
+            const ndx = dx * cos - dy * sin;
+            const ndy = dx * sin + dy * cos;
+            dx = ndx; dy = ndy;
+        }
+        this.vx = dx * this.speed;
+        this.vy = dy * this.speed;
+        this.originalVx = this.vx;
+        this.originalVy = this.vy;
+    }
+
+    update(enemies) {
+        // 追踪
+        if (this.homing) {
+            let closest = null, closestDist = 150;
+            for (const e of enemies) {
+                const dx = e.x - this.x, dy = e.y - this.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < closestDist) { closestDist = dist; closest = e; }
+            }
+            if (closest) {
+                const dx = closest.x - this.x, dy = closest.y - this.y;
+                const dist = Math.hypot(dx, dy);
+                this.vx = (dx / dist) * this.speed;
+                this.vy = (dy / dist) * this.speed;
+            }
+        }
+        this.x += this.vx;
+        this.y += this.vy;
+        return (this.x < -50 || this.x > W + 50 || this.y < -50 || this.y > H + 50);
+    }
+
+    draw(ctx) {
+        ctx.fillStyle = '#ffff55';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    hasHit(enemy) { return this.hitEnemies.includes(enemy); }
+    addHit(enemy) { this.hitEnemies.push(enemy); }
+
+    onHitEnemy(enemy, allEnemies) {
+        this.addHit(enemy);
+        if (this.bounce && !this.hasBounced) {
+            this.hasBounced = true;
+            // 找附近另一个敌人弹射
+            let closest = null, closestDist = 200;
+            for (const e of allEnemies) {
+                if (e === enemy || this.hasHit(e)) continue;
+                const dx = e.x - this.x, dy = e.y - this.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < closestDist) { closestDist = dist; closest = e; }
+            }
+            if (closest) {
+                const dx = closest.x - this.x, dy = closest.y - this.y;
+                const dist = Math.hypot(dx, dy);
+                this.vx = (dx / dist) * this.speed;
+                this.vy = (dy / dist) * this.speed;
+            }
+        }
+        if (!this.pierce && !(this.bounce && !this.hasBounced)) return true; // 移除子弹
+        return false;
+    }
+}
+
+// ==================== 敌人 ====================
+class Enemy {
+    constructor() {
+        const side = ['top','bottom','left','right'][Math.floor(Math.random()*4)];
+        switch(side) {
+            case 'top':    this.x = Math.random() * W; this.y = -30; break;
+            case 'bottom': this.x = Math.random() * W; this.y = H + 30; break;
+            case 'left':   this.x = -30; this.y = Math.random() * H; break;
+            case 'right':  this.x = W + 30; this.y = Math.random() * H; break;
+        }
+        this.size = 16;
+        this.speed = 1.5 + Math.random() * 1;
+        this.hp = 2;
+        this.maxHp = 2;
+    }
+
+    update(px, py) {
+        const dx = px - this.x, dy = py - this.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0) {
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed;
+        }
+    }
+
+    takeDamage(amount) {
+        this.hp -= amount;
+        return this.hp <= 0;
+    }
+
+    draw(ctx) {
+        ctx.fillStyle = '#ff3333';
+        ctx.fillRect(this.x - this.size, this.y - this.size, this.size * 2, this.size * 2);
+        const bw = 24, bh = 4;
+        const ratio = this.hp / this.maxHp;
+        ctx.fillStyle = '#ff3333';
+        ctx.fillRect(this.x - bw/2, this.y - this.size - 6, bw, bh);
+        ctx.fillStyle = '#33ff33';
+        ctx.fillRect(this.x - bw/2, this.y - this.size - 6, bw * ratio, bh);
+    }
+
+    collidesWith(rx, ry, rw, rh) {
+        return (this.x - this.size < rx + rw && this.x + this.size > rx &&
+                this.y - this.size < ry + rh && this.y + this.size > ry);
+    }
+}
+
+// ==================== 经验球 ====================
+class ExpOrb {
+    constructor(x, y) {
+        this.x = x; this.y = y;
+        this.size = 5;
+        this.value = 5;
+        this.speed = 3;
+        this.lifetime = 600;
+    }
+
+    update() {
+        this.lifetime--;
+        return this.lifetime <= 0;
+    }
+
+    draw(ctx) {
+        const glow = 5 + 3 * Math.sin(Date.now() * 0.005);
+        ctx.fillStyle = '#33ff33';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size + glow/2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffff55';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    distTo(x, y) { return Math.hypot(this.x - x, this.y - y); }
+}
+
+// ==================== 粒子 ====================
+class Particle {
+    constructor(x, y, color) {
+        this.x = x; this.y = y;
+        this.vx = (Math.random() - 0.5) * 6;
+        this.vy = (Math.random() - 0.5) * 6;
+        this.life = 10 + Math.floor(Math.random() * 10);
+        this.maxLife = this.life;
+        this.color = color;
+        this.size = 2 + Math.floor(Math.random() * 4);
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life--;
+        return this.life <= 0;
+    }
+
+    draw(ctx) {
+        const alpha = this.life / this.maxLife;
+        const s = Math.max(1, Math.floor(this.size * alpha));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+}
+
+// ==================== 游戏状态 ====================
+let player, bullets, enemies, particles, orbs;
+let gameRunning, gameOver, levelUp;
+let spawnTimer, spawnInterval, score;
+let blessingPanelBlessings = [];
+let flashTimer = 0;
+let paused = false;
+let keys = {};
+
+// ==================== 游戏函数 ====================
+function selectClass(cls) {
+    playerClass = cls;
+    document.getElementById('class-select').style.display = 'none';
+    initGame();
+}
+
+function initGame() {
+    player = new Player(playerClass);
+    bullets = [];
+    enemies = [];
+    particles = [];
+    orbs = [];
+    spawnTimer = 0;
+    spawnInterval = 120;
+    score = 0;
+    gameRunning = true;
+    gameOver = false;
+    levelUp = false;
+    flashTimer = 0;
+    paused = false;
+    document.getElementById('game-over-overlay').style.display = 'none';
+    document.getElementById('level-up-panel').style.display = 'none';
+    document.getElementById('pause-panel').style.display = 'none';
+    document.getElementById('settingsBtn').style.display = 'block';
+}
+
+function restartGame() {
+    document.getElementById('class-select').style.display = 'flex';
+    document.getElementById('game-over-overlay').style.display = 'none';
+    document.getElementById('level-up-panel').style.display = 'none';
+    document.getElementById('pause-panel').style.display = 'none';
+    document.getElementById('settingsBtn').style.display = 'none';
+    gameOver = false;
+    paused = false;
+    player = null;
+    gameRunning = false;
+}
+
+function togglePause() {
+    if (!player || gameOver || levelUp) return;
+    paused = !paused;
+    document.getElementById('pause-panel').style.display = paused ? 'block' : 'none';
+}
+
+function resumeGame() {
+    paused = false;
+    document.getElementById('pause-panel').style.display = 'none';
+}
+
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        particles.push(new Particle(x, y, color));
+    }
+}
+
+// ==================== 升级面板 ====================
+function showLevelUp() {
+    blessingPanelBlessings = pickBlessings(player.activeBlessings, player.playerClass);
+    // 如果没有祝福可选了，直接跳过
+    if (blessingPanelBlessings.length === 0) {
+        return;
+    }
+    levelUp = true;
+    const container = document.getElementById('blessingCards');
+    container.innerHTML = '';
+    blessingPanelBlessings.forEach((b, i) => {
+        const card = document.createElement('div');
+        card.className = `blessing-card ${b.cls}`;
+        card.innerHTML = `<div class="tag">${b.tag}</div><div class="name">${b.name}</div><div class="desc">${b.desc}</div>`;
+        card.onclick = () => selectBlessing(i);
+        container.appendChild(card);
+    });
+    document.getElementById('level-up-panel').style.display = 'block';
+}
+
+function selectBlessing(idx) {
+    const chosen = blessingPanelBlessings[idx];
+    player.applyBlessing(chosen.id);
+    spawnParticles(W/2, H/2, '#ffcc00', 30);
+    levelUp = false;
+    document.getElementById('level-up-panel').style.display = 'none';
+    flashTimer = 30;
+}
+
+// ==================== 主动画循环 ====================
+function gameLoop() {
+    // 如果玩家未初始化，跳过更新/绘制（防止黑屏）
+    if (!player) { requestAnimationFrame(gameLoop); return; }
+
+    // ---- 更新 ----
+    if (gameRunning && !gameOver && !levelUp && !paused) {
+        // 移动
+        let dx = 0, dy = 0;
+        if (keys['w'] || keys['arrowup']) dy -= 1;
+        if (keys['s'] || keys['arrowdown']) dy += 1;
+        if (keys['a'] || keys['arrowleft']) dx -= 1;
+        if (keys['d'] || keys['arrowright']) dx += 1;
+        if (dx !== 0 && dy !== 0) { dx *= 0.707; dy *= 0.707; }
+        player.updateMove(dx, dy);
+
+        // ---- 战斗系统 ----
+        if (player.playerClass === 'ranged') {
+            const newBullets = player.rangedAttack(enemies);
+            bullets.push(...newBullets);
+        } else if (player.playerClass === 'melee') {
+            const hitEnemies = player.meleeAttack(enemies);
+            for (const e of hitEnemies) {
+                if (e.hp <= 0) {
+                    const idx = enemies.indexOf(e);
+                    if (idx >= 0) {
+                        enemies.splice(idx, 1);
+                        score += 10;
+                        // meleeAttack 已在内部调用 onKill，此处不再调用
+                        const count = player.doubleExp ? 2 : 1;
+                        for (let k = 0; k < count; k++) {
+                            orbs.push(new ExpOrb(e.x + (Math.random()-0.5)*20, e.y + (Math.random()-0.5)*20));
+                        }
+                        spawnParticles(e.x, e.y, '#ff3333', 10);
+                    }
+                }
+            }
+        } else if (player.playerClass === 'fire') {
+            // 火焰光环：每30帧对周围敌人造成伤害（提供基础自保能力）
+            let fireAuraTimer = player.fireAuraTimer || 0;
+            fireAuraTimer++;
+            player.fireAuraTimer = fireAuraTimer;
+            if (fireAuraTimer >= 30) {
+                player.fireAuraTimer = 0;
+                const auraRange = 40;
+                for (let ei = enemies.length - 1; ei >= 0; ei--) {
+                    const e = enemies[ei];
+                    if (Math.hypot(e.x - player.x, e.y - player.y) < auraRange) {
+                        if (e.takeDamage(player.baseDamage)) {
+                            enemies.splice(ei, 1);
+                            score += 10;
+                            player.onKill(e);
+                            const count = player.doubleExp ? 2 : 1;
+                            for (let k = 0; k < count; k++) {
+                                orbs.push(new ExpOrb(e.x + (Math.random()-0.5)*20, e.y + (Math.random()-0.5)*20));
+                            }
+                            spawnParticles(e.x, e.y, '#ff6600', 8);
+                        }
+                    }
+                }
+                spawnParticles(player.x, player.y, '#ff660022', 6);
+            }
+
+            // 火焰拖尾伤害检测：每帧检查敌人是否碰到拖尾火焰点
+            for (let ei = enemies.length - 1; ei >= 0; ei--) {
+                const e = enemies[ei];
+                let hitByFire = false;
+                for (const pt of player.fireTrail) {
+                    const dist = Math.hypot(e.x - pt.x, e.y - pt.y);
+                    const flameRange = 12 * player.fireRangeMult; // 火焰碰撞范围
+                    if (dist < flameRange + e.size) {
+                        hitByFire = true;
+                        break;
+                    }
+                }
+                if (hitByFire) {
+                    // 每个火焰帧给一次伤害（每帧检测，但伤害量设小一点避免太强）
+                    if (e.takeDamage(player.baseDamage * player.fireDamageMult * 0.5)) {
+                        enemies.splice(ei, 1);
+                        score += 10;
+                        player.onKill(e);
+                        const count = player.doubleExp ? 2 : 1;
+                        for (let k = 0; k < count; k++) {
+                            orbs.push(new ExpOrb(e.x + (Math.random()-0.5)*20, e.y + (Math.random()-0.5)*20));
+                        }
+                        spawnParticles(e.x, e.y, '#ff4400', 10);
+                        // 炎爆
+                        if (player.fireBlast && Math.random() < 0.2) {
+                            spawnParticles(e.x, e.y, '#ffaa00', 20);
+                            for (let ei2 = enemies.length - 1; ei2 >= 0; ei2--) {
+                                const e2 = enemies[ei2];
+                                if (Math.hypot(e2.x - e.x, e2.y - e.y) < 60) {
+                                    if (e2.takeDamage(player.baseDamage * player.fireDamageMult)) {
+                                        enemies.splice(ei2, 1);
+                                        score += 10;
+                                        const c2 = player.doubleExp ? 2 : 1;
+                                        for (let k = 0; k < c2; k++) {
+                                            orbs.push(new ExpOrb(e2.x + (Math.random()-0.5)*20, e2.y + (Math.random()-0.5)*20));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 火花
+            if (player.fireSpark && (dx !== 0 || dy !== 0)) {
+                player.fireCooldown--;
+                if (player.fireCooldown <= 0) {
+                    player.fireCooldown = 10;
+                    // 向后喷射
+                    const angle = Math.atan2(-player.lastDy, -player.lastDx);
+                    for (let s = -1; s <= 1; s++) {
+                        const a = angle + s * 0.3;
+                        bullets.push(new Bullet(
+                            player.x, player.y,
+                            player.x + Math.cos(a) * 100,
+                            player.y + Math.sin(a) * 100,
+                            0, false
+                        ));
+                    }
+                }
+            }
+            player.updateFireTrail();
+        }
+
+        // 荆棘 - 被碰到反弹
+        if (player.activeBlessings.includes('m_thorn')) {
+            // 在敌人碰撞中处理
+        }
+
+        // 生命恢复
+        if (player.activeBlessings.includes('s_regen')) {
+            player.regenTimer--;
+            if (player.regenTimer <= 0 && player.hp < player.maxHp) {
+                player.hp++;
+                player.regenTimer = 300;
+                spawnParticles(player.x, player.y, '#33ff33', 5);
+            }
+        }
+
+        // 贪婪
+        if (player.activeBlessings.includes('s_greed')) {
+            player.greedTimer++;
+            if (player.greedTimer >= 300) {
+                player.greedTimer = 0;
+                const leveled = player.addExp(2);
+                spawnParticles(player.x, player.y, '#ffaa00', 5);
+                if (leveled) showLevelUp();
+            }
+        }
+
+        // 生成敌人
+        spawnTimer++;
+        if (spawnTimer >= spawnInterval) {
+            spawnTimer = 0;
+            enemies.push(new Enemy());
+            spawnInterval = Math.max(30, 120 - player.level * 6);
+        }
+
+        // 更新子弹
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            if (bullets[i].update(enemies)) bullets.splice(i, 1);
+        }
+
+        // 更新敌人
+        for (const e of enemies) e.update(player.x, player.y);
+
+        // 子弹碰撞
+        for (let bi = bullets.length - 1; bi >= 0; bi--) {
+            const b = bullets[bi];
+            let bulletDead = false;
+            for (let ei = enemies.length - 1; ei >= 0; ei--) {
+                const e = enemies[ei];
+                if (b.hasHit(e)) continue;
+                if (Math.abs(b.x - e.x) < b.size + e.size && Math.abs(b.y - e.y) < b.size + e.size) {
+                    bulletDead = b.onHitEnemy(e, enemies);
+                    if (e.takeDamage(b.damage)) {
+                        enemies.splice(ei, 1);
+                        score += 10;
+                        player.onKill(e);
+                        const count = player.doubleExp ? 2 : 1;
+                        for (let k = 0; k < count; k++) {
+                            orbs.push(new ExpOrb(e.x + (Math.random()-0.5)*20, e.y + (Math.random()-0.5)*20));
+                        }
+                        spawnParticles(e.x, e.y, '#ff3333', 10);
+                    }
+                    if (bulletDead) break;
+                }
+            }
+            if (bulletDead) bullets.splice(bi, 1);
+        }
+
+        // 经验球
+        for (let i = orbs.length - 1; i >= 0; i--) {
+            const orb = orbs[i];
+            if (orb.update()) { orbs.splice(i, 1); continue; }
+            if (orb.distTo(player.x, player.y) < 25) {
+                let expValue = orb.value;
+                if (player.activeBlessings.includes('s_recycle')) {
+                    expValue = Math.floor(expValue * 1.5);
+                }
+                const leveled = player.addExp(expValue);
+                orbs.splice(i, 1);
+                spawnParticles(orb.x, orb.y, '#ffff55', 5);
+                if (leveled) showLevelUp();
+            }
+        }
+
+        // 敌人碰撞玩家
+        const pRect = { x: player.x - player.size, y: player.y - player.size, w: player.size*2, h: player.size*2 };
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            if (e.collidesWith(pRect.x, pRect.y, pRect.w, pRect.h)) {
+                // 荆棘反弹
+                if (player.activeBlessings.includes('m_thorn')) {
+                    if (e.takeDamage(1)) {
+                        enemies.splice(i, 1);
+                        score += 10;
+                        player.onKill(e);
+                        const count = player.doubleExp ? 2 : 1;
+                        for (let k = 0; k < count; k++) {
+                            orbs.push(new ExpOrb(e.x + (Math.random()-0.5)*20, e.y + (Math.random()-0.5)*20));
+                        }
+                        spawnParticles(e.x, e.y, '#ff8844', 10);
+                        continue;
+                    }
+                }
+                if (player.takeDamage(1)) {
+                    gameOver = true;
+                    paused = false;
+                    document.getElementById('pause-panel').style.display = 'none';
+                    document.getElementById('settingsBtn').style.display = 'none';
+                    document.getElementById('game-over-overlay').style.display = 'block';
+                    document.getElementById('finalScore').textContent = `得分: ${score}`;
+                    document.getElementById('finalLevel').textContent = `等级: Lv.${player.level}`;
+                    spawnParticles(player.x, player.y, '#5082ff', 20);
+                }
+                enemies.splice(i, 1);
+            }
+        }
+
+        // 粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+            if (particles[i].update()) particles.splice(i, 1);
+        }
+
+        // 闪光
+        if (flashTimer > 0) flashTimer--;
+    }
+
+    // ---- 绘制 ----
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+
+    for (const p of particles) p.draw(ctx);
+    for (const o of orbs) o.draw(ctx);
+    for (const e of enemies) e.draw(ctx);
+    for (const b of bullets) b.draw(ctx);
+    if (!gameOver) player.draw(ctx);
+
+    // ---- HUD ----
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '16px sans-serif';
+    ctx.fillText(`得分: ${score}`, 10, 22);
+    ctx.fillText(`生命: ${'♥'.repeat(player.hp)}`, 10, 45);
+    ctx.fillText(`敌人: ${enemies.length}`, 10, 68);
+
+    // 战斗方式显示
+    const clsInfo = PLAYER_CLASSES[player.playerClass];
+    ctx.fillStyle = '#ffcc00';
+    ctx.font = '14px sans-serif';
+    ctx.fillText(`${clsInfo.icon} ${clsInfo.label}`, 10, 86);
+
+    // 经验条
+    const bx = 10, by = 95, bw = 200, bh = 12;
+    const expRatio = player.exp / player.expToNext;
+    ctx.fillStyle = '#333333';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#33ff33';
+    ctx.fillRect(bx, by, bw * expRatio, bh);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('EXP', bx + bw/2, by + bh - 3);
+    ctx.textAlign = 'left';
+    ctx.fillText(`Lv.${player.level}`, bx + bw + 8, by + bh);
+
+    // 已有祝福
+    if (player.activeBlessings.length > 0) {
+        ctx.fillStyle = '#33ffff';
+        ctx.font = '13px sans-serif';
+        ctx.fillText(player.activeBlessings.slice(0, 5).join(' | '), 10, 128);
+    }
+
+    // 闪光
+    if (flashTimer > 0) {
+        ctx.fillStyle = `rgba(255,255,0,${Math.min(0.4, flashTimer * 0.015)})`;
+        ctx.fillRect(0, 0, W, H);
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+// ==================== 键盘事件 ====================
+document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === 'r' && gameOver) restartGame();
+    if (e.key === 'Escape') togglePause();
+    e.preventDefault();
+});
+document.addEventListener('keyup', (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+// 防止页面滚动
+window.addEventListener('keydown', (e) => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) {
+        e.preventDefault();
+    }
+});
+
+// ==================== 启动游戏 ====================
+// 先显示选择界面，不初始化游戏
+document.getElementById('settingsBtn').addEventListener('click', togglePause);
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
